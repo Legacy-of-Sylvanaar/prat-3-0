@@ -706,7 +706,8 @@ function addon:ChatFrame_MessageEventHandler(this, event, ...)
 			-- Hack to strip out timestamps if injected
 			local chatTimestampFmt = ChatFrameUtil and ChatFrameUtil.GetTimestampFormat and ChatFrameUtil.GetTimestampFormat()
 			if chatTimestampFmt and TimeUtil and TimeUtil.BetterDate then
-				msg = msg:gsub(TimeUtil.BetterDate(chatTimestampFmt, time()), '')
+				local stamp = TimeUtil.BetterDate(chatTimestampFmt, time())
+				msg = msg:gsub(stamp:gsub("%W", "%%%0"), "")
 			end
 
 			local eventArgs = SafePack(...)
