@@ -179,7 +179,7 @@ Prat:AddModuleToLoad(function()
 		self:ScrapeFrame(frame, nil, true)
 
 		for _, v in ipairs(scrapelines) do
-			if v.message and v.message:find(Prat:CaseInsensitveWordPattern(word)) then
+			if v.message and not issecretvalue(v.message) and v.message:find(Prat:CaseInsensitveWordPattern(word)) then
 				if all then
 					table.insert(foundlines, v)
 				else
@@ -221,6 +221,4 @@ Prat:AddModuleToLoad(function()
 			end
 		end
 	end
-
-	return
-end) -- Prat:AddModuleToLoad
+end)
