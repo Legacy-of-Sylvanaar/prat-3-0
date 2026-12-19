@@ -623,7 +623,7 @@ function Prat.RestoreProxy()
 	end
 end
 
-function addon:ChatFrame_MessageEventHandler(this, event, ...)
+local function HandleChatMessage(self, this, event, ...)
 	local PRE_ADDMESSAGE = "Prat_PreAddMessage"
 	local POST_ADDMESSAGE = "Prat_PostAddMessage"
 	local FRAME_MESSAGE = "Prat_FrameMessage"
@@ -806,6 +806,42 @@ function addon:ChatFrame_MessageEventHandler(this, event, ...)
 	Prat.CurrentMessage = nil
 
 	return CMEResult
+end
+
+local function EscapeDiscordName(name)
+	if type(name) ~= "string" or issecretvalue(name) or not name:find("|", 1, true) then
+		return nil
+	end
+
+	-- WoW reads || as a literal pipe. Leave already escaped pairs intact.
+	return (name:gsub("|+", function(pipes)
+		if #pipes % 2 == 1 then
+			return pipes .. "|"
+		end
+	end))
+end
+
+function addon:ChatFrame_MessageEventHandler(this, event, ...)
+	if event == "CHAT_MSG_GUILD" or event == "CHAT_MSG_GUILD_DISCORD" then
+		local info = select(18, ...)
+		if not issecretvalue(info) and info and not issecretvalue(info.userID) and info.userID and info.userID ~= 0 then
+			local sender = EscapeDiscordName(select(2, ...))
+			local globalName = EscapeDiscordName(info.globalName)
+			local lastOnlineName = EscapeDiscordName(info.lastOnlineName)
+			if sender or globalName or lastOnlineName then
+				-- Both Prat and Blizzard format these names. Escape before either
+				-- adds markup, without changing the event for other listeners.
+				local args = { ... }
+				args[2] = sender or args[2]
+				args[18] = CopyTable(info, true)
+				args[18].globalName = globalName or info.globalName
+				args[18].lastOnlineName = lastOnlineName or info.lastOnlineName
+				return HandleChatMessage(self, this, event, unpack(args, 1, select("#", ...)))
+			end
+		end
+	end
+
+	return HandleChatMessage(self, this, event, ...)
 end
 
 function addon:AddMessage(frame, text, r, g, b, id, ...)

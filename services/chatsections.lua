@@ -363,6 +363,9 @@ function private.SplitChatMessage(frame, event, ...)
 			end
 		elseif (strsub(type, 1, 7) == "MONSTER" or type == "RAID_BOSS_EMOTE" or type == "CHANNEL_NOTICE" or type == "CHANNEL_NOTICE_USER") then
 			s.NONPLAYER = arg2
+		elseif (type == "GUILD_DISCORD" or type == "GUILD") and isFromDiscord and coloredName then
+			-- Discord display names can contain markup characters. Only IDs belong in the link target.
+			s.PLAYER = private.GetDiscordUserLink(("[%s]"):format(coloredName), arg13, discordInfo.userID, arg11, chatGroup, chatTarget)
 		elseif isSecret and coloredName then
 			local isCommunityType = type == "COMMUNITIES_CHANNEL"
 			if strsub(type, 1, 11) == 'ACHIEVEMENT' or strsub(type, 1, 18) == 'GUILD_ACHIEVEMENT' then
@@ -381,8 +384,6 @@ function private.SplitChatMessage(frame, event, ...)
 				end
 			elseif type == "BN_WHISPER" or type == "BN_WHISPER_INFORM" then
 				s.PLAYER = private.GetBNPlayerLink(arg2, ("[%s]"):format(coloredName), arg13, arg11, chatGroup, chatTarget)
-			elseif (type == "GUILD_DISCORD" or type == "GUILD") and isFromDiscord then
-				s.PLAYER = private.GetDiscordUserLink(("[%s]"):format(coloredName), arg13, discordInfo.userID, arg11, chatGroup, chatTarget)
 			else
 				s.PLAYER = private.GetPlayerLink(arg2, ("[%s]"):format(coloredName), arg11, chatGroup, chatTarget)
 			end
