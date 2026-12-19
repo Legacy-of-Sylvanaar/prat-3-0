@@ -280,6 +280,10 @@ globals = {
 	--
 	"InputUtil.IsGamepadUIEnabled",
 	"InputUtil.RegisterInterfaceTransitionCallback",
+	"LinkProcessorResponse.Handled",
+	"LinkProcessorResponse.Unhandled",
+	"LinkUtil.IsLinkHandlerRegistered",
+	"LinkUtil.RegisterLinkHandler",
 	"TimeUtil.BetterDate",
 	"TimerunningUtil.AddSmallIcon",
 
@@ -399,6 +403,7 @@ globals = {
 	"IsInGuild",
 	"IsInInstance",
 	"IsInRaid",
+	"IsModifiedClick",
 	"IsSecureCmd",
 	"IsShiftKeyDown",
 	"JoinChannelByName",

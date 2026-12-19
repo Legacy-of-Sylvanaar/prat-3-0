@@ -439,10 +439,6 @@ Prat:AddModuleToLoad(function()
 		Prat.RegisterLinkType({ linkid = "url", linkfunc = module.Url_Link, handler = module }, module.name)
 	end
 
-	function module:OnModuleDisable()
-		Prat.UnregisterAllLinkTypes(self)
-	end
-
 	--[[------------------------------------------------
 		Core Functions
 	------------------------------------------------]] --

@@ -137,8 +137,6 @@ Prat:AddModuleToLoad(function()
 			end
 		end)
 
-		Prat.RegisterLinkType({ linkid = "pratcopy", linkfunc = self.CopyLink, handler = module }, self.name)
-
 		module.timestamps = Prat:GetModule("Timestamps")
 
 		if self.timestamps then
@@ -147,6 +145,8 @@ Prat:AddModuleToLoad(function()
 	end)
 
 	function module:OnModuleEnable()
+		Prat.RegisterLinkType({ linkid = "pratcopy", linkfunc = self.CopyLink, handler = module }, self.name)
+
 		self.buttons = {}
 		for k, v in pairs(Prat.Frames) do
 			self.buttons[k] = self:MakeReminder(v:GetID())

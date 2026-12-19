@@ -138,6 +138,7 @@ do
 
 	local function onDisable(self)
 		private:UnregisterAllPatterns(self.name)
+		private.UnregisterAllLinkTypes(self.name)
 		self:OnModuleDisable()
 		private.UnregisterAllChatEvents(self)
 	end

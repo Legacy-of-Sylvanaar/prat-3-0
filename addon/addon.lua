@@ -481,8 +481,9 @@ function addon:PostEnable()
 	end
 	self:RawHook(Prat.DummyFrame, "AddMessage", true)
 
-	-- ItemRef Hooking
-	self:RawHook(ItemRefTooltip, "SetHyperlink", true)
+	if not Prat.UseLinkHandlers then
+		self:RawHook(ItemRefTooltip, "SetHyperlink", true)
+	end
 	self:SecureHook("FCF_SetTemporaryWindowType")
 	self:SecureHook("FCF_Close")
 	self:SecureHook("FCF_CopyChatSettings")

@@ -18,10 +18,46 @@ end
 
 do
 	local LinkRegistry = {}
+	private.UseLinkHandlers = LinkUtil and LinkUtil.RegisterLinkHandler ~= nil and LinkUtil.IsLinkHandlerRegistered ~= nil
+
+	local function GetLegacyLinkFrame()
+		for _, frame in pairs(private.HookedFrames) do
+			if frame:IsMouseOver() and frame:IsVisible() then
+				return frame
+			end
+		end
+	end
+
+	local function DispatchLink(linkType, link, frame, ...)
+		for _, entry in ipairs(LinkRegistry) do
+			if entry.linkid == linkType then
+				if not private.UseLinkHandlers then
+					frame = GetLegacyLinkFrame()
+				end
+				-- Prat handlers return false to stop further processing.
+				if entry.linkfunc(entry.handler, link, frame, ...) == false then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	local function HandleLink(link, _, linkData, contextData)
+		-- SetItemRef handles modified clicks after LinkUtil.ProcessLink.
+		if not IsModifiedClick() and DispatchLink(linkData.type, link, contextData and contextData.frame) then
+			return LinkProcessorResponse.Handled
+		end
+		return LinkProcessorResponse.Unhandled
+	end
 
 	-- linktype = { linkid, linkfunc, handler }
 	function private.RegisterLinkType(linktype, who)
 		if linktype and linktype.linkid and linktype.linkfunc then
+			-- Blizzard keeps handlers for the UI session, even when a module is disabled.
+			if private.UseLinkHandlers and not LinkUtil.IsLinkHandlerRegistered(linktype.linkid) then
+				LinkUtil.RegisterLinkHandler(linktype.linkid, HandleLink)
+			end
 			linktype.owner = who
 
 			tinsert(LinkRegistry, linktype)
@@ -31,8 +67,8 @@ do
 	end
 
 	function private.UnregisterAllLinkTypes(who)
-		for i, linktype in ipairs(LinkRegistry) do
-			if linktype.owner == who then
+		for i = #LinkRegistry, 1, -1 do
+			if LinkRegistry[i].owner == who then
 				private.UnregisterLinkType(i)
 			end
 		end
@@ -43,20 +79,9 @@ do
 	end
 
 	function private.SetHyperlinkHook(hooks, tooltip, link, ...)
-		for _, reg_link in ipairs(LinkRegistry) do
-			if reg_link.linkid == link:sub(1, (reg_link.linkid):len()) then
-				local frame
-				for _, v in pairs(private.HookedFrames) do
-					if v:IsMouseOver() and v:IsVisible() then
-						frame = v
-						break
-					end
-				end
-				if reg_link.linkfunc(reg_link.handler, link, frame, ...) == false then
-					return false
-				end
-			end
+		if DispatchLink(link:match("^[^:]+"), link, nil, ...) then
+			return false
 		end
-		hooks.SetHyperlink(tooltip, link, ...)
+		return hooks.SetHyperlink(tooltip, link, ...)
 	end
 end

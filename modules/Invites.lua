@@ -65,7 +65,9 @@ Prat:AddModuleToLoad(function()
 		self:SetAltInvite()
 
 		Prat.RegisterLinkType({ linkid = "invplr", linkfunc = self.Invite_Link, handler = self }, self.name)
-		Prat.RegisterLinkType({ linkid = "player", linkfunc = self.Player_Link, handler = self }, self.name)
+		if not Prat.UseLinkHandlers then
+			Prat.RegisterLinkType({ linkid = "player", linkfunc = self.Player_Link, handler = self }, self.name)
+		end
 	end
 
 	function module:OnValueChanged(info)
