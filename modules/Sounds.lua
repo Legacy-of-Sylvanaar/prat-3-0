@@ -23,6 +23,9 @@
 --
 --
 -------------------------------------------------------------------------------
+
+local issecretvalue = issecretvalue or function() return false end
+
 Prat:AddModuleToLoad(function()
 	local module = Prat:NewModule("Sounds", "AceEvent-3.0")
 	local PL = module.PL
@@ -218,15 +221,34 @@ Prat:AddModuleToLoad(function()
 	--[[------------------------------------------------
 		Core Functions
 	------------------------------------------------]] --
+	local function IsPlayerSender(message)
+		local guid = message.GUID
+		if not issecretvalue(guid) and guid and guid ~= "" then
+			local playerGUID = UnitGUID("player")
+			if not issecretvalue(playerGUID) and playerGUID then
+				return guid == playerGUID
+			end
+		end
+
+		local sender = message.PLAYERLINKRAW
+		if issecretvalue(sender) or not sender or sender == "" then
+			return false
+		end
+
+		-- Forever chat uses the full name, including the surname.
+		if Prat.IsForever then
+			return sender == GetUnitName("player")
+		end
+		return sender:match("^([^-]+)") == UnitName("player")
+	end
+
 	function module:Prat_PostAddMessage(_, message, _, event)
 		if message.LINE_ID and message.LINE_ID == self.lastevent and self.lasteventtype == event then
 			return
 		end
 
 		local msgtype = string.sub(event, 10)
-		local plr = message.PLAYERLINKRAW:match("([^%-]+)%-?.*")
-		local outgoing = (plr == UnitName("player")) and true or false
-		local sndprof = outgoing and self.db.profile.outgoing or self.db.profile.incoming
+		local sndprof = IsPlayerSender(message) and self.db.profile.outgoing or self.db.profile.incoming
 
 		if msgtype == "CHANNEL" or msgtype == "COMMUNITIES_CHANNEL" then
 			local chan = string.lower(message.ORG.CHANNEL)
