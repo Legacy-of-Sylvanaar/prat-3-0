@@ -24,6 +24,7 @@
 --
 -------------------------------------------------------------------------------
 
+local issecretvalue = issecretvalue or function() return false end
 local ChatFrame_SendTell = ChatFrame_SendTell or ChatFrameUtil.SendTell
 local ChatEdit_UpdateHeader = ChatEdit_UpdateHeader or ChatFrameEditBoxMixin.UpdateHeader
 
@@ -100,13 +101,17 @@ Prat:AddModuleToLoad(function()
 	end
 
 	function module:ProcessChatType(editBox, msg, index)
-		if index == "PRAT_TELLTARGET" then
+		if not issecretvalue(index) and index == "PRAT_TELLTARGET" and not issecretvalue(msg) then
 			self:SendTellToTarget(editBox.chatFrame, msg, editBox)
 		end
 	end
 
 	function module:OnTextChanged(editBox)
-		local command, msg = editBox:GetText():match("^(/%S+)%s(.*)$")
+		local text = editBox:GetText()
+		if issecretvalue(text) then
+			return
+		end
+		local command, msg = text:match("^(/%S+)%s(.*)$")
 		if command == "/tt" or command == PL["/tt"] then
 			self:SendTellToTarget(editBox.chatFrame, msg, editBox)
 		end

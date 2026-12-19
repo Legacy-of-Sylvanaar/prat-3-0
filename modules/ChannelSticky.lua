@@ -24,6 +24,8 @@
 --
 -------------------------------------------------------------------------------
 
+local issecretvalue = issecretvalue or function() return false end
+
 Prat:AddModuleToLoad(function()
 	local module = Prat:NewModule("ChannelSticky", "AceEvent-3.0", "AceTimer-3.0", "AceHook-3.0")
 	local PL = module.PL
@@ -67,6 +69,7 @@ Prat:AddModuleToLoad(function()
 	})
 
 	local chatTypePlugins = { ctype = {} }
+	local stickyOverrides = {}
 
 	Prat:SetModuleOptions(module, {
 		name = PL["ChannelSticky"],
@@ -89,21 +92,9 @@ Prat:AddModuleToLoad(function()
 
 		local prof = self.db.profile
 
-		-- Sticky each channel based on db settings
-		self:Stickum("SAY", prof.say)
-		self:Stickum("WHISPER", prof.whisper)
-		self:Stickum("YELL", prof.yell)
-		self:Stickum("PARTY", prof.party)
-		self:Stickum("GUILD", prof.guild)
-		self:Stickum("OFFICER", prof.officer)
-		self:Stickum("RAID", prof.raid)
-		self:Stickum("RAID_WARNING", prof.raid_warning)
-		self:Stickum("INSTANCE_CHAT", prof.instance_chat)
-		self:Stickum("CHANNEL", prof.channel)
-		self:Stickum("EMOTE", prof.emote)
-
-		self:Stickum("BN_WHISPER", prof.bn_whisper)
-		self:Stickum("BN_CONVERSATION", prof.bn_conversation)
+		for _, channel in ipairs(chatList) do
+			self:Stickum(channel, prof[channel:lower()])
+		end
 
 		if prof.smartgroup then
 			self:RegisterSmartGroup(true)
@@ -111,23 +102,16 @@ Prat:AddModuleToLoad(function()
 	end
 
 	function module:OnModuleDisable()
-		-- Don't sticky no mo!
-		self:Stickum("SAY", false)
-		self:Stickum("WHISPER", false)
-		self:Stickum("YELL", false)
-		self:Stickum("PARTY", false)
-		self:Stickum("GUILD", false)
-		self:Stickum("OFFICER", false)
-		self:Stickum("RAID", false)
-		self:Stickum("RAID_WARNING", false)
-		self:Stickum("INSTANCE_CHAT", false)
-		self:Stickum("CHANNEL", false)
-		self:Stickum("EMOTE", false)
+		for info, override in pairs(stickyOverrides) do
+			local sticky = info.sticky
+			if not issecretvalue(sticky) and sticky == override.applied then
+				info.sticky = override.original
+			end
+			stickyOverrides[info] = nil
+		end
 
 		-- Unregister events
 		self:UnregisterAllEvents()
-		self:UnhookAll()
-
 		self:RegisterSmartGroup(false)
 	end
 
@@ -144,7 +128,8 @@ Prat:AddModuleToLoad(function()
 	end
 
 	function module:ChatEdit_SendTextRetail(this)
-		if this:GetAttribute("chatType") == "SMARTGROUP" then
+		local chatType = this:GetAttribute("chatType")
+		if not issecretvalue(chatType) and chatType == "SMARTGROUP" then
 			this:SetAttribute("chatType", self:SmartGroupChatType())
 		end
 	end
@@ -158,8 +143,26 @@ Prat:AddModuleToLoad(function()
 
 	function module:Stickum(channel, stickied)
 		local cti = ChatTypeInfo[channel:upper()]
-		if cti then
-			cti.sticky = stickied and 1 or 0
+		if not cti then
+			return
+		end
+
+		-- Blizzard reads sticky before clearing the edit box. Avoid tainting unchanged values.
+		local sticky = cti.sticky
+		local desired = stickied and 1 or 0
+		if issecretvalue(sticky) or sticky == desired then
+			return
+		end
+
+		local override = stickyOverrides[cti]
+		if not override or sticky ~= override.applied then
+			override = { original = sticky }
+			stickyOverrides[cti] = override
+		end
+		cti.sticky = desired
+		override.applied = desired
+		if desired == override.original then
+			stickyOverrides[cti] = nil
 		end
 	end
 
@@ -215,17 +218,14 @@ Prat:AddModuleToLoad(function()
 	end
 
 	function module:RegisterSmartGroup(on)
-		if not self.smart_group and on then
+		if on then
+			if self.smart_group then
+				return
+			end
 			Prat.RegisterChatEvent(self, Prat.Events.OUTBOUND)
 			if ChatFrame1EditBox and ChatFrame1EditBox.OnPreSendText then
-				EventRegistry:RegisterCallback("ChatFrame.OnEditBoxPreSendText", function(_, editBox)
-					local success, ret = pcall(function()
-						module:ChatEdit_SendTextRetail(editBox)
-					end)
-					if not success then
-						geterrorhandler()(ret)
-					end
-				end)
+				EventRegistry:RegisterCallback("ChatFrame.OnEditBoxPreSendText", self.ChatEdit_SendTextRetail, self)
+				self.preSendRegistered = true
 			else
 				self:SecureHook("ChatEdit_SendText")
 			end
@@ -237,11 +237,16 @@ Prat:AddModuleToLoad(function()
 			ChatTypeInfo["SMARTGROUP"] = { r = 0.5, g = 0.9, b = 0.9, sticky = 1 }
 			CHAT_SMARTGROUP_SEND = "SmartGroup:\32"
 			CHAT_SMARTGROUP_GET = "SmartGroup: %1\32"
-		else
+		elseif self.smart_group then
+			if self.preSendRegistered then
+				EventRegistry:UnregisterCallback("ChatFrame.OnEditBoxPreSendText", self)
+				self.preSendRegistered = nil
+			end
 			Prat.UnregisterAllChatEvents(self)
 			self:UnhookAll()
 
 			self.smart_group = false
+			self.groupsay = nil
 
 			SLASH_SMARTGROUP1 = nil
 			SLASH_SMARTGROUP2 = nil
@@ -270,7 +275,7 @@ Prat:AddModuleToLoad(function()
 	end
 
 	function module:Prat_OutboundChat(_, m)
-		if m.CTYPE == "SMARTGROUP" then
+		if not issecretvalue(m.CTYPE) and m.CTYPE == "SMARTGROUP" then
 			self.groupsay = true
 			m.CTYPE = self:SmartGroupChatType()
 		end
