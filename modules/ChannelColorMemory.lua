@@ -89,7 +89,11 @@ Prat:AddModuleToLoad(function()
 				if chan and chan:len() > 0 then
 					local color = self.db.profile.colors[chan:lower()]
 					if color then
-						ChangeChatColor("CHANNEL" .. num, color.r, color.g, color.b)
+						-- GetChatWindowChannels returns a zone ID, which is zero for custom channels.
+						local number = Prat.GetChannelName(chan)
+						if number and number > 0 then
+							ChangeChatColor("CHANNEL" .. number, color.r, color.g, color.b)
+						end
 					end
 				end
 			end
@@ -139,6 +143,10 @@ Prat:AddModuleToLoad(function()
 			return
 		end
 
+		if NoticeType ~= "YOU_JOINED" and NoticeType ~= "YOU_LEFT" then
+			return
+		end
+
 		if tonumber(ServChanID) > 0 then
 			cname = self.zoneChanIdx[tostring(ServChanID)]
 			if not cname then
@@ -147,22 +155,21 @@ Prat:AddModuleToLoad(function()
 			end
 		end
 
-		if number == nil or cname == nil then
+		number = tonumber(number)
+		if not number or number <= 0 or not cname then
 			return
-		elseif NoticeType == "YOU_JOINED" then
-			local color = self.db.profile.colors[cname:lower()]
+		end
+
+		local key = cname:lower()
+		local color = self.db.profile.colors[key]
+		if NoticeType == "YOU_JOINED" then
 			if color then
 				ChangeChatColor("CHANNEL" .. number, color.r, color.g, color.b)
 			end
-		elseif NoticeType == "YOU_LEFT" then
-			local color = self.db.profile.colors[cname:lower()]
+		elseif not color then
+			color = ChatTypeInfo["CHANNEL" .. number]
 			if color then
-				ChangeChatColor("CHANNEL" .. number, 1.0, 0.75, 0.75)
-			else
-				color = ChatTypeInfo["CHANNEL" .. number]
-				if color then
-					self.db.profile.colors[cname:lower()] = { r = color.r, g = color.g, b = color.b }
-				end
+				self.db.profile.colors[key] = { r = color.r, g = color.g, b = color.b }
 			end
 		end
 	end
