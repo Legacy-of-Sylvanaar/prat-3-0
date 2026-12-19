@@ -689,9 +689,9 @@ function addon:ChatFrame_MessageEventHandler(this, event, ...)
 	-- The secret-safe handler failed before producing output: show the plain message
 	-- instead of nothing. Only type() checks here, since comparing a secret value errors.
 	if secretHandlerFailed and type(m.OUTPUT) ~= "string" then
-		local info = ChatTypeInfo[strsub(event, 10)] or ChatTypeInfo.SAY
+		local chatTypeInfo = ChatTypeInfo[strsub(event, 10)] or ChatTypeInfo.SAY
 		if type(arg1) == "string" then
-			this:AddMessage(arg1, info.r, info.g, info.b, info.id)
+			this:AddMessage(arg1, chatTypeInfo.r, chatTypeInfo.g, chatTypeInfo.b, chatTypeInfo.id)
 		end
 		m.CAPTUREOUTPUT = nil
 		Prat.CurrentMessage = nil
