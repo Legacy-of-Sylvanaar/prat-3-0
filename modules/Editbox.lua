@@ -1,5 +1,6 @@
 local ChatEdit_ChooseBoxForSend = ChatEdit_ChooseBoxForSend or ChatFrameUtil.ChooseBoxForSend
 local ChatEdit_DeactivateChat = ChatEdit_DeactivateChat or ChatFrameUtil.DeactivateChat
+local ChatEdit_GetActiveWindow = ChatEdit_GetActiveWindow or ChatFrameUtil.GetActiveWindow
 
 Prat:AddModuleToLoad(function()
 	local module = Prat:NewModule("Editbox", "AceHook-3.0")
@@ -321,14 +322,39 @@ Prat:AddModuleToLoad(function()
 	end
 
 	local function ChatFrame_OnShow(chatFrame)
-		if GetCVar("chatStyle") ~= "classic" then
+		if not Prat.IsGamepadUIEnabled() and GetCVar("chatStyle") ~= "classic" then
 			ChatEdit_DeactivateChat(chatFrame.editBox)
 			chatFrame.editBox:Hide()
 		end
 	end
 
+	local function UpdateInputMode()
+		if not module:IsEnabled() then
+			return
+		end
+
+		local gamepad = Prat.IsGamepadUIEnabled()
+		local active = ChatEdit_GetActiveWindow()
+		for _, frameName in ipairs(CHAT_FRAMES) do
+			local editBox = _G[frameName .. "EditBox"]
+			if gamepad then
+				editBox:EnableMouse(true)
+			elseif editBox ~= active then
+				module:ChatEdit_DeactivateChat(editBox)
+			end
+		end
+
+		-- Restore Blizzard's idle IM navigation target without interrupting a draft.
+		if gamepad and not active and GetCVar("chatStyle") == "im" then
+			ChatFrameUtil.SetLastActiveWindow(ChatEdit_ChooseBoxForSend())
+		end
+	end
+
 	Prat:SetModuleInit(module, function(self)
 		Media.RegisterCallback(module, "LibSharedMedia_Registered")
+		if InputUtil and InputUtil.RegisterInterfaceTransitionCallback then
+			InputUtil.RegisterInterfaceTransitionCallback(UpdateInputMode)
+		end
 		self.frames = {}
 
 		self:LibSharedMedia_Registered()
@@ -400,9 +426,10 @@ Prat:AddModuleToLoad(function()
 		if f.focusMid then
 			f.focusMid:SetAlpha(0)
 		end
-		f:Hide()
-		f:SetAlpha(0)
-		f:EnableMouse(false)
+		if not Prat.IsGamepadUIEnabled() then
+			f:Hide()
+			self:ChatEdit_DeactivateChat(f)
+		end
 
 		MakePratEditbox(self, i)
 		self.frames[i]:Show()
@@ -416,7 +443,7 @@ Prat:AddModuleToLoad(function()
 		-- FCF_Close, editbox OnHide fallback) calls editBox:Deactivate() directly instead of going through
 		-- ChatFrameUtil.DeactivateChat. The mixin leaves the box shown at alpha 0.35 with the header hidden,
 		-- so our DeactivateChat hook never runs and an empty box is left on screen. Hook the per-frame
-		-- Deactivate method (mixin methods are copied onto the frame) so every path hides it.
+		-- Deactivate method so keyboard mode hides it and gamepad mode keeps the navigation target.
 		if f.Deactivate and not self:IsHooked(f, "Deactivate") then
 			self:SecureHook(f, "Deactivate", "ChatEdit_DeactivateChat")
 		end
@@ -527,7 +554,7 @@ Prat:AddModuleToLoad(function()
 	end
 
 	function module:ChatEdit_DeactivateChat(frame)
-		if not frame then
+		if not frame or Prat.IsGamepadUIEnabled() then
 			return
 		end
 		frame:SetAlpha(0)

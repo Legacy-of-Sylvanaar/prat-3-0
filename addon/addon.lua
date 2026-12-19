@@ -400,7 +400,7 @@ function addon:FloatingChatFrame_Update(id)
 	end
 end
 
-local function IsGamepadUIEnabled()
+function Prat.IsGamepadUIEnabled()
 	return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
 end
 
@@ -415,7 +415,7 @@ local gamepadOverrides = {
 local originalGamepadMethods = {}
 
 local function UpdateGamepadOverrides()
-	if IsGamepadUIEnabled() then
+	if Prat.IsGamepadUIEnabled() then
 		for _, frame in pairs(Prat.HookedFrames) do
 			if not originalGamepadMethods[frame] then
 				local originals = {}
@@ -444,13 +444,6 @@ function addon:PostEnable()
 	UpdateGamepadOverrides()
 	if InputUtil and InputUtil.RegisterInterfaceTransitionCallback then
 		InputUtil.RegisterInterfaceTransitionCallback(UpdateGamepadOverrides)
-	end
-	for _, v in pairs(Prat.HookedFrames) do
-		hooksecurefunc(_G[v:GetName() .. "EditBox"], 'ClearChat', function(editbox)
-			if IsGamepadUIEnabled() then
-				ChatFrameUtil.DeactivateChat(editbox)
-			end
-		end)
 	end
 
 	if Prat.PrintSlashCommand then
