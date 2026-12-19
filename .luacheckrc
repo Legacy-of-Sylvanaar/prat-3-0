@@ -279,6 +279,7 @@ globals = {
 	"ChatFrameUtil.TruncateToMaxLength",
 	--
 	"InputUtil.IsGamepadUIEnabled",
+	"InputUtil.RegisterInterfaceTransitionCallback",
 	"TimeUtil.BetterDate",
 	"TimerunningUtil.AddSmallIcon",
 
