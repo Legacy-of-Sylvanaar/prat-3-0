@@ -46,6 +46,17 @@ local wipe = table.wipe
 
 local issecretvalue = issecretvalue or function() return false end
 
+-- True if any argument is a secret value. A chat event can carry secrets in its
+-- numeric arguments while the message text itself is readable.
+local function AnySecretArg(...)
+	for i = 1, select("#", ...) do
+		if issecretvalue((select(i, ...))) then
+			return true
+		end
+	end
+	return false
+end
+
 --[[ END STANDARD HEADER ]] --
 
 --@debug@
@@ -589,7 +600,9 @@ function addon:ChatFrame_MessageEventHandler(this, event, ...)
 	local POST_ADDMESSAGE_BLOCKED = "Prat_PostAddMessageBlocked"
 
 	local arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15, arg16, arg17, arg18 = ...
-	local isSecret = issecretvalue(arg1)
+	-- Check every argument, not just arg1: ChatFrameMixin.MessageEventHandler can't be
+	-- called from here with any secret argument (it compares them, and this call is tainted).
+	local isSecret = AnySecretArg(...)
 
 	Prat.loading = nil -- clear any batch message loading that may be happening
 
@@ -654,9 +667,16 @@ function addon:ChatFrame_MessageEventHandler(this, event, ...)
 	-- for that chatframe
 	local proxy = Prat.CreateProxy(this)
 	local CMEResult
+	local secretHandlerFailed = false
 	m.CAPTUREOUTPUT = proxy
 	if isSecret or issecretvalue(this.chatTarget) then
-		CMEResult = Prat.MessageEventHandler(proxy, event, ...)
+		-- An error here must not skip RestoreProxy() or lose the message.
+		local ok, result = pcall(Prat.MessageEventHandler, proxy, event, ...)
+		if ok then
+			CMEResult = result
+		else
+			secretHandlerFailed = true
+		end
 	elseif ChatFrame_MessageEventHandler then
 		CMEResult = self.hooks["ChatFrame_MessageEventHandler"](proxy, event, ...)
 	else
@@ -665,6 +685,18 @@ function addon:ChatFrame_MessageEventHandler(this, event, ...)
 	Prat.RestoreProxy()
 
 	m.CAPTUREOUTPUT = false
+
+	-- The secret-safe handler failed before producing output: show the plain message
+	-- instead of nothing. Only type() checks here, since comparing a secret value errors.
+	if secretHandlerFailed and type(m.OUTPUT) ~= "string" then
+		local chatTypeInfo = ChatTypeInfo[strsub(event, 10)] or ChatTypeInfo.SAY
+		if type(arg1) == "string" then
+			this:AddMessage(arg1, chatTypeInfo.r, chatTypeInfo.g, chatTypeInfo.b, chatTypeInfo.id)
+		end
+		m.CAPTUREOUTPUT = nil
+		Prat.CurrentMessage = nil
+		return true
+	end
 
 	if type(m.OUTPUT) == "string" and not m.DONOTPROCESS then
 		Prat.CurrentMessage = m
