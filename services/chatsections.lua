@@ -271,7 +271,7 @@ function private.SplitChatMessage(frame, event, ...)
 		s.INFOTYPE = infoType
 		info = ChatTypeInfo[infoType]
 		-- blizzard bug, arg2 (player name) can have an extra space
-		if not isSecret and arg2 then
+		if not isSecret and not issecretvalue(arg2) and arg2 then
 			arg2 = arg2:trim()
 		end
 
@@ -350,8 +350,17 @@ function private.SplitChatMessage(frame, event, ...)
 		s.TYPEPREFIX = safestr(s.TYPEPREFIX)
 
 		arg2 = isSecret and arg2 or safestr(arg2)
-		if type == "SYSTEM" then -- luacheck: ignore 542 : Empty if branch
-
+		if type == "SYSTEM" or type == "LOOT" then -- luacheck: ignore 542
+			-- These messages already contain their complete display text.
+		elseif type == "MONSTER_EMOTE" then
+			-- The emote is already a format string, including the sender placeholder.
+			local ok, text = pcall(string.format, s.MESSAGE, arg2, arg2)
+			if ok then
+				s.MESSAGE = text
+			elseif not issecretvalue(s.MESSAGE) and not issecretvalue(arg2) then
+				-- A chat filter may have introduced a literal percent sign.
+				s.MESSAGE = s.MESSAGE:gsub("%%s", function() return arg2 end)
+			end
 		elseif (strsub(type, 1, 7) == "MONSTER" or type == "RAID_BOSS_EMOTE" or type == "CHANNEL_NOTICE" or type == "CHANNEL_NOTICE_USER") then
 			s.NONPLAYER = arg2
 		elseif isSecret and coloredName then
