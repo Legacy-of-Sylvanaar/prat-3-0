@@ -400,17 +400,54 @@ function addon:FloatingChatFrame_Update(id)
 	end
 end
 
+local function IsGamepadUIEnabled()
+	return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
+end
+
+-- Forever checks HasGamepadFocus before showing/hiding protected docked frames.
+-- Leave Blizzard's methods untouched unless the gamepad UI needs the workaround.
+local gamepadOverrides = {
+	SetGamepadFocus = function() end,
+	ClearGamepadFocus = function() end,
+	HasGamepadFocus = function() return false end,
+	IsGamepadMenuOpen = function() return false end,
+}
+local originalGamepadMethods = {}
+
+local function UpdateGamepadOverrides()
+	if IsGamepadUIEnabled() then
+		for _, frame in pairs(Prat.HookedFrames) do
+			if not originalGamepadMethods[frame] then
+				local originals = {}
+				for name, override in pairs(gamepadOverrides) do
+					originals[name] = frame[name]
+					frame[name] = override
+				end
+				originalGamepadMethods[frame] = originals
+			end
+		end
+	else
+		for frame, originals in pairs(originalGamepadMethods) do
+			for name, override in pairs(gamepadOverrides) do
+				if frame[name] == override then
+					frame[name] = originals[name]
+				end
+			end
+			originalGamepadMethods[frame] = nil
+		end
+	end
+end
+
 function addon:PostEnable()
 	Prat.AddPrintMethods()
 
-	-- TEMP: Gamepad hacks
+	UpdateGamepadOverrides()
+	if InputUtil and InputUtil.RegisterInterfaceTransitionCallback then
+		InputUtil.RegisterInterfaceTransitionCallback(UpdateGamepadOverrides)
+	end
 	for _, v in pairs(Prat.HookedFrames) do
-		v.SetGamepadFocus = function() end
-		v.ClearGamepadFocus = function() end
-		v.HasGamepadFocus = function() return false end
-		v.IsGamepadMenuOpen = function() return false end
 		hooksecurefunc(_G[v:GetName() .. "EditBox"], 'ClearChat', function(editbox)
-			if InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then
+			if IsGamepadUIEnabled() then
 				ChatFrameUtil.DeactivateChat(editbox)
 			end
 		end)
