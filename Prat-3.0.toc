@@ -12,12 +12,7 @@
 ## Notes-koKR: 대화창에 대한 다양한 기능을 제공하는 애드온입니다.
 ## Notes-ruRU: Фреймворк для чата. Это БЕТА-версия, а значит возможны баги и глюки.
 
-## Category-enUS: Chat
-## Category-deDE: Chat
-## Category-esES: Chat
-## Category-esMX: Chat
-## Category-frFR: Discussion
-## Category-itIT: Chat
+## Category: Chat
 ## Category-koKR: 대화
 ## Category-ptBR: Bate-papo
 ## Category-ruRU: Чат
