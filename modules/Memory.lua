@@ -377,18 +377,15 @@ Prat:AddModuleToLoad(function()
 			self.working.cvars = true
 		end
 
-		-- Disabled for retail because it causes taint errors with edit mode
-		if Prat.IsClassic then
-			-- restore frame appearance and layout
-			if not self.working.frames then
-				for k, _ in pairs(db.frames) do
-					if not self:LoadFrameSettingsForFrame(k) then
-						success = false
-					end
+		-- restore frame appearance and layout
+		if not self.working.frames then
+			for k, _ in pairs(db.frames) do
+				if not self:LoadFrameSettingsForFrame(k) then
+					success = false
 				end
-				FCFDock_SelectWindow(GENERAL_CHAT_DOCK, ChatFrame1)
-				self.working.frames = success
 			end
+			FCFDock_SelectWindow(GENERAL_CHAT_DOCK, ChatFrame1)
+			self.working.frames = success
 		end
 
 		-- restore chat channels
