@@ -1,3 +1,4 @@
+local _, private = ...
 local ChatEdit_ChooseBoxForSend = ChatEdit_ChooseBoxForSend or ChatFrameUtil.ChooseBoxForSend
 local ChatEdit_DeactivateChat = ChatEdit_DeactivateChat or ChatFrameUtil.DeactivateChat
 local ChatEdit_GetActiveWindow = ChatEdit_GetActiveWindow or ChatFrameUtil.GetActiveWindow
@@ -364,21 +365,7 @@ Prat:AddModuleToLoad(function()
 		end
 	end)
 
-	local function OnArrowPressed(self, key)
-		if module.db.profile.useAltKey then
-			return
-		end
-		-- We cannot call SetText while in lockdown
-		if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
-			return
-		end
-		if #self.history_lines == 0 then
-			return
-		end
-		if key ~= "DOWN" and key ~= "UP" then
-			return
-		end
-
+	local function AdvanceHistoryIndex(self, key)
 		if key == "DOWN" then
 			self.history_index = self.history_index - 1
 
@@ -392,8 +379,32 @@ Prat:AddModuleToLoad(function()
 				self.history_index = 1
 			end
 		end
+	end
 
-		self:SetText(self.history_lines[self.history_index])
+	local function OnArrowPressed(self, key)
+		if module.db.profile.useAltKey or IsAltKeyDown() then
+			return
+		end
+		-- We cannot call SetText while in lockdown
+		if C_ChatInfo and C_ChatInfo.InChatMessagingLockdown and C_ChatInfo.InChatMessagingLockdown() then
+			return
+		end
+		if #self.history_lines == 0 then
+			return
+		end
+		if key ~= "DOWN" and key ~= "UP" then
+			return
+		end
+
+		-- Older saved histories can still contain commands reserved for Alt+Arrow.
+		for _ = 1, #self.history_lines do
+			AdvanceHistoryIndex(self, key)
+			local line = self.history_lines[self.history_index]
+			if not private.NeedsNativeHistory(line) then
+				self:SetText(line)
+				return
+			end
+		end
 	end
 
 	function module:UpdateArrowKeys(editBox)

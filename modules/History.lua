@@ -24,6 +24,7 @@
 --
 -------------------------------------------------------------------------------
 
+local _, private = ...
 local ChatEdit_ChooseBoxForSend = ChatEdit_ChooseBoxForSend or ChatFrameUtil.ChooseBoxForSend
 
 local issecretvalue = issecretvalue or function() return false end
@@ -195,7 +196,10 @@ Prat:AddModuleToLoad(function()
 		local cmdindex = #cmdhistory
 
 		while cmdindex > 0 do
-			editBox:AddHistoryLine(cmdhistory[cmdindex])
+			local line = cmdhistory[cmdindex]
+			if not private.NeedsNativeHistory(line) then
+				editBox:AddHistoryLine(line)
+			end
 			cmdindex = cmdindex - 1
 		end
 	end
@@ -258,7 +262,7 @@ Prat:AddModuleToLoad(function()
 		end
 
 		local editBoxText = editBox:GetText();
-		if strlen(editBoxText) > 0 and not IsSecureCmd(editBoxText:match("^/[%a%d_]+") or "") then
+		if not issecretvalue(editBoxText) and editBoxText ~= "" and not private.NeedsNativeHistory(editBoxText) then
 			text = (header and (text .. " ") or "") .. editBoxText;
 			self:saveLine(text, editBox)
 		end
