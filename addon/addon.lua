@@ -408,7 +408,13 @@ end
 -- Leave Blizzard's methods untouched unless the gamepad UI needs the workaround.
 local gamepadOverrides = {
 	SetGamepadFocus = function() end,
-	ClearGamepadFocus = function() end,
+	ClearGamepadFocus = function(self)
+		-- OnEditFocusLost calls back here and handles deactivation for empty drafts.
+		local editBox = self.editBox
+		if editBox and editBox:HasFocus() then
+			editBox:ClearFocus()
+		end
+	end,
 	HasGamepadFocus = function() return false end,
 	IsGamepadMenuOpen = function() return false end,
 }
