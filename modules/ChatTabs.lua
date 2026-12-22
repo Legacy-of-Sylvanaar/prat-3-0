@@ -495,7 +495,8 @@ Prat:AddModuleToLoad(function()
 			else
 				local tabButton = _G[chatFrame:GetName() .. "Tab"]
 				if not self:IsHooked(tabButton, "OnClick") then
-					self:HookScript(tabButton, "OnClick", function(tabButtonSelf)
+					-- Let Blizzard switch protected docked frames before clearing the alert.
+					self:SecureHookScript(tabButton, "OnClick", function(tabButtonSelf)
 						local frameName = "ChatFrame" .. tabButtonSelf:GetID()
 						if self.chatAlertCleanupActions[frameName] then
 							for _, a in ipairs(self.chatAlertCleanupActions[frameName]) do

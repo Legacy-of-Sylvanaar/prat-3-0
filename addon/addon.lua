@@ -404,8 +404,9 @@ function Prat.IsGamepadUIEnabled()
 	return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
 end
 
--- Forever checks HasGamepadFocus before showing/hiding protected docked frames.
--- Leave Blizzard's methods untouched unless the gamepad UI needs the workaround.
+-- Never override HasGamepadFocus, even temporarily. Forever calls it on the
+-- previous tab before writing dock.selected. Taint there carries over to the
+-- next click and can block ChatFrame1:Show() in combat.
 local gamepadOverrides = {
 	SetGamepadFocus = function() end,
 	ClearGamepadFocus = function(self)
@@ -415,7 +416,6 @@ local gamepadOverrides = {
 			editBox:ClearFocus()
 		end
 	end,
-	HasGamepadFocus = function() return false end,
 	IsGamepadMenuOpen = function() return false end,
 }
 local originalGamepadMethods = {}
