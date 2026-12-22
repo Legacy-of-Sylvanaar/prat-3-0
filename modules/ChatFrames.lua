@@ -117,8 +117,19 @@ Prat:AddModuleToLoad(function()
 		module:GetDefaults()
 	end)
 
+	local function UseCustomFade()
+		local prof = module.db.profile
+		return Prat.IsForever and not prof.framealphastatic and prof.defaultframealpha ~= DEFAULT_CHATFRAME_ALPHA
+	end
+
 	function module:OnModuleEnable()
-		CHAT_FRAME_BUTTON_FRAME_MIN_ALPHA = 0
+		if Prat.IsForever then
+			self:SecureHook("FCF_FadeInChatFrame", "FadeBackground")
+			self:SecureHook("FCF_FadeOutChatFrame", "FadeBackground")
+			Prat.RegisterChatEvent(self, Prat.Events.FRAMES_UPDATED)
+		else
+			CHAT_FRAME_BUTTON_FRAME_MIN_ALPHA = 0
+		end
 		self:ConfigureAllChatFrames(true)
 
 		self:SecureHook("FCF_DockFrame")
@@ -141,7 +152,9 @@ Prat:AddModuleToLoad(function()
 	end
 
 	function module:OnModuleDisable()
-		CHAT_FRAME_BUTTON_FRAME_MIN_ALPHA = 0.2
+		if not Prat.IsForever then
+			CHAT_FRAME_BUTTON_FRAME_MIN_ALPHA = 0.2
+		end
 		self:ConfigureAllChatFrames(false)
 	end
 
@@ -187,6 +200,12 @@ Prat:AddModuleToLoad(function()
 	------------------------------------------------]] --
 	-- set parameters for each chatframe
 	function module:ConfigureAllChatFrames(enabled)
+		-- Forever fades chat before activating gamepad bindings (#418). Keep Blizzard's
+		-- alpha globals secure even if the player switches to gamepad later.
+		if not Prat.IsForever then
+			DEFAULT_CHATFRAME_ALPHA = enabled and self.db.profile.defaultframealpha or 0.25
+		end
+
 		for _, v in pairs(Prat.Frames) do
 			self:SetParameters(v, enabled)
 		end
@@ -216,15 +235,84 @@ Prat:AddModuleToLoad(function()
 		end
 	end
 
+	local function GetBackgroundAlpha(frame, minimum, savedAlpha)
+		local alpha = frame.oldAlpha or savedAlpha or select(6, FCF_GetChatWindowInfo(frame:GetID())) or DEFAULT_CHATFRAME_ALPHA
+		return frame.hasBeenFaded and math.max(alpha, minimum) or alpha
+	end
+
 	function module:HidePratTextures(frame)
-		if frame.PratTextures then
+		if frame.PratTextures and frame.PratTextures[1]:IsShown() then
+			if frame.PratTextures.fade then
+				frame.PratTextures.fade:Hide()
+			end
+			-- Blizzard skips hidden textures during fades. Restore the current native alpha.
+			local alpha = Prat.IsForever and GetBackgroundAlpha(frame, DEFAULT_CHATFRAME_ALPHA)
 			for _, name in ipairs(CHAT_FRAME_TEXTURES) do
 				local texture = _G[frame:GetName() .. name]
+				if alpha then
+					texture:SetAlpha(alpha)
+				end
 				texture:Show()
 			end
 			for _, texture in ipairs(frame.PratTextures) do
 				texture:Hide()
 			end
+		end
+	end
+
+	-- Animate only our textures. UIFrameFade would write to Blizzard's shared fade list.
+	local function SetBackgroundAlpha(textures, alpha)
+		for _, texture in ipairs(textures) do
+			texture:SetAlpha(alpha)
+		end
+	end
+
+	local function UpdateFade(fade, elapsed)
+		fade.elapsed = fade.elapsed + elapsed
+		local progress = math.min(fade.elapsed / fade.duration, 1)
+		SetBackgroundAlpha(fade.textures, fade.from + (fade.to - fade.from) * progress)
+		if progress == 1 then
+			fade:Hide()
+		end
+	end
+
+	local function UpdateBackgroundAlpha(frame, duration, savedAlpha)
+		local textures = frame.PratTextures
+		local alpha = savedAlpha
+		if UseCustomFade() then
+			alpha = GetBackgroundAlpha(frame, module.db.profile.defaultframealpha, savedAlpha)
+		end
+		local fade = textures.fade
+		local current = textures[1]:GetAlpha()
+		if not duration or duration == 0 or current == alpha then
+			if fade then
+				fade:Hide()
+			end
+			SetBackgroundAlpha(textures, alpha)
+			return
+		end
+
+		if not fade then
+			fade = CreateFrame("Frame")
+			fade.textures = textures
+			fade:SetScript("OnUpdate", UpdateFade)
+			textures.fade = fade
+		end
+		fade.from, fade.to = current, alpha
+		fade.elapsed, fade.duration = 0, duration
+		fade:Show()
+	end
+
+	function module:FadeBackground(frame)
+		if UseCustomFade() and frame.PratTextures and frame.PratTextures[1]:IsShown() then
+			local duration = frame.hasBeenFaded and CHAT_FRAME_FADE_TIME or CHAT_FRAME_FADE_OUT_TIME
+			UpdateBackgroundAlpha(frame, duration)
+		end
+	end
+
+	function module:Prat_FramesUpdated(_, _, frame)
+		if UseCustomFade() then
+			self:RestorePratTextures(frame)
 		end
 	end
 
@@ -241,8 +329,8 @@ Prat:AddModuleToLoad(function()
 		for _, texture in ipairs(frame.PratTextures) do
 			texture:Show()
 			texture:SetVertexColor(r, g, b)
-			texture:SetAlpha(a)
 		end
+		UpdateBackgroundAlpha(frame, nil, a)
 	end
 
 	-- get the defaults for chat frame1 max/min width/height for use when disabling the module
@@ -275,11 +363,9 @@ Prat:AddModuleToLoad(function()
 	end
 
 	function module:FCF_SetWindowAlpha(frame)
-		local _, _, _, _, _, a = FCF_GetChatWindowInfo(frame:GetID())
 		if frame.PratTextures then
-			for _, texture in ipairs(frame.PratTextures) do
-				texture:SetAlpha(a)
-			end
+			local _, _, _, _, _, a = FCF_GetChatWindowInfo(frame:GetID())
+			UpdateBackgroundAlpha(frame, nil, a)
 		end
 	end
 	-- set the max/min width/height for a chatframe
@@ -288,13 +374,11 @@ Prat:AddModuleToLoad(function()
 
 		local minWidth, minHeight, maxWidth, maxHeight
 		if enabled then
-			if prof.framealphastatic then
+			if prof.framealphastatic or UseCustomFade() then
 				self:RestorePratTextures(cf)
 			else
 				self:HidePratTextures(cf)
 			end
-
-			DEFAULT_CHATFRAME_ALPHA = prof.defaultframealpha
 
 			minWidth, minHeight = prof.minchatwidth, prof.minchatheight
 			maxWidth, maxHeight = prof.maxchatwidth, prof.maxchatheight
@@ -313,8 +397,6 @@ Prat:AddModuleToLoad(function()
 			end
 		else
 			self:HidePratTextures(cf)
-			DEFAULT_CHATFRAME_ALPHA = 0.25
-
 			minWidth, minHeight = prof.minchatwidthdefault, prof.minchatheightdefault
 			maxWidth, maxHeight = prof.maxchatwidthdefault, prof.maxchatheightdefault
 		end
