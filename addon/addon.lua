@@ -404,53 +404,8 @@ function Prat.IsGamepadUIEnabled()
 	return InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled()
 end
 
--- Never override HasGamepadFocus, even temporarily. Forever calls it on the
--- previous tab before writing dock.selected. Taint there carries over to the
--- next click and can block ChatFrame1:Show() in combat.
-local gamepadOverrides = {
-	SetGamepadFocus = function() end,
-	ClearGamepadFocus = function(self)
-		-- OnEditFocusLost calls back here and handles deactivation for empty drafts.
-		local editBox = self.editBox
-		if editBox and editBox:HasFocus() then
-			editBox:ClearFocus()
-		end
-	end,
-	IsGamepadMenuOpen = function() return false end,
-}
-local originalGamepadMethods = {}
-
-local function UpdateGamepadOverrides()
-	if Prat.IsGamepadUIEnabled() then
-		for _, frame in pairs(Prat.HookedFrames) do
-			if not originalGamepadMethods[frame] then
-				local originals = {}
-				for name, override in pairs(gamepadOverrides) do
-					originals[name] = frame[name]
-					frame[name] = override
-				end
-				originalGamepadMethods[frame] = originals
-			end
-		end
-	else
-		for frame, originals in pairs(originalGamepadMethods) do
-			for name, override in pairs(gamepadOverrides) do
-				if frame[name] == override then
-					frame[name] = originals[name]
-				end
-			end
-			originalGamepadMethods[frame] = nil
-		end
-	end
-end
-
 function addon:PostEnable()
 	Prat.AddPrintMethods()
-
-	UpdateGamepadOverrides()
-	if InputUtil and InputUtil.RegisterInterfaceTransitionCallback then
-		InputUtil.RegisterInterfaceTransitionCallback(UpdateGamepadOverrides)
-	end
 
 	if Prat.PrintSlashCommand then
 		self:RegisterChatCommand("print", Prat.PrintSlashCommand)
