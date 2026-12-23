@@ -254,6 +254,7 @@ globals = {
 	--
 	"ChatFrameUtil.ActivateChat",
 	"ChatFrameUtil.AddCommunitiesChannel",
+	"ChatFrameUtil.AddMessageEventFilter",
 	"ChatFrameUtil.AddNewCommunitiesChannel",
 	"ChatFrameUtil.CanChatGroupPerformExpressionExpansion",
 	"ChatFrameUtil.ChooseBoxForSend",

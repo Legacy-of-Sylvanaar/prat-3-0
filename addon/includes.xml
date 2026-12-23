@@ -2,6 +2,15 @@
 ..\..\FrameXML\UI.xsd">
 	<Script file="addon.lua"/>
 	<Script file="compatibility.lua"/>
+	<!-- Use the native OnEvent without ChatFrameMixin:OnLoad, which needs floating-window controls. -->
+	<ScrollingMessageFrame name="PratWhisperListenerTemplate" inherits="ChatFrameTemplate" virtual="true">
+		<Scripts>
+			<OnLoad>
+				self:SetFontObject(ChatFontNormal);
+				self:SetMaxLines(1);
+			</OnLoad>
+		</Scripts>
+	</ScrollingMessageFrame>
 	<Script file="MessageEventHandler.lua"/>
 	<Script file="modules.lua"/>
 	<Script file="options.lua"/>
