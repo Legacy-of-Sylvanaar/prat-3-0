@@ -24,6 +24,7 @@
 --
 -------------------------------------------------------------------------------
 
+local _, private = ...
 local issecretvalue = issecretvalue or function() return false end
 
 local function GetTargetName(unit)
@@ -913,6 +914,7 @@ Prat:AddModuleToLoad(function()
 		servernames = servernames or Prat:GetModule("ServerNames")
 
 		if not AceTab:IsTabCompletionRegistered(PL["tabcomplete_name"]) then
+			private.PrepareTabCompletion(AceTab)
 			AceTab:RegisterTabCompletion(
 				PL["tabcomplete_name"],
 				nil,

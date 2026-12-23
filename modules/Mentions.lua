@@ -24,6 +24,7 @@
 --
 -------------------------------------------------------------------------------
 
+local _, private = ...
 local SendChatMessage = C_ChatInfo.SendChatMessage or SendChatMessage
 
 Prat:AddModuleToLoad(function()
@@ -78,6 +79,7 @@ Prat:AddModuleToLoad(function()
 		local playernames = Prat:GetModule("PlayerNames")
 
 		if not AceTab:IsTabCompletionRegistered(tabcompleteName) then
+			private.PrepareTabCompletion(AceTab)
 			AceTab:RegisterTabCompletion(
 				tabcompleteName,
 				"@",

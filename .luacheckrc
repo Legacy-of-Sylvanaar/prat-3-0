@@ -220,6 +220,7 @@ globals = {
 	"Chat_GetChatCategory",
 	"Chat_GetChatFrame",
 	"ChatEdit_ChooseBoxForSend",
+	"ChatEdit_CustomTabPressed",
 	"ChatEdit_DeactivateChat",
 	"ChatEdit_GetActiveWindow",
 	"ChatEdit_OnEscapePressed",

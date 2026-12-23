@@ -145,3 +145,50 @@ end
 function private.GetDiscordUserLink(linkDisplayText, bnetIDAccount, discordUserID, lineID, chatGroup, chatTarget)
 	return string.format("|Hdiscorduser:%s:%s:%s:%s:%s|h%s|h", bnetIDAccount, discordUserID, type(lineID) == "number" and lineID or 0, chatGroup, chatTarget or "", linkDisplayText)
 end
+
+-- Left alone, AceTab replaces the OnTabPressed script of the chat edit boxes, which makes Blizzard's own slash command
+-- completion run as addon code. The completed text is then tainted, and protected commands like /guildinvite get blocked.
+-- Blizzard calls ChatEdit_CustomTabPressed through securecall for exactly this purpose, so go through that instead.
+-- Must be called before AceTab:RegisterTabCompletion.
+local tabCompleteFrames = {}
+local tabCompleteHooked = false
+function private.PrepareTabCompletion(AceTab)
+	if not ChatEdit_CustomTabPressed then
+		return
+	end
+
+	for i = 1, NUM_CHAT_WINDOWS or Constants.ChatFrameConstants.MaxChatWindows do
+		local editBox = _G["ChatFrame" .. i .. "EditBox"]
+		if editBox and not editBox.hookedByAceTab3 then
+			-- The same setup AceTab does, minus replacing the script
+			editBox.hookedByAceTab3 = true
+			editBox.at3curMatch = 0
+			editBox.at3matches = {}
+			tabCompleteFrames[editBox] = true
+		end
+	end
+
+	if tabCompleteHooked then
+		return
+	end
+	tabCompleteHooked = true
+
+	local origCustomTabPressed = ChatEdit_CustomTabPressed
+	function ChatEdit_CustomTabPressed(editBox, ...)
+		if not tabCompleteFrames[editBox] then
+			return origCustomTabPressed(editBox, ...)
+		end
+
+		local text = editBox:GetText()
+		if text:sub(1, 1) == "/" then
+			-- Never insert into a slash command, as that would taint it too. Blizzard only completes the command itself and
+			-- drops anything typed after it, so once there is an argument, leave the text alone.
+			return origCustomTabPressed(editBox, ...) or text:find("%s") ~= nil
+		end
+
+		if not AceTab:OnTabPressed(editBox) then
+			return true
+		end
+		return origCustomTabPressed(editBox, ...)
+	end
+end
