@@ -181,6 +181,11 @@ Prat:AddModuleToLoad(function()
 		Core Functions
 	------------------------------------------------]] --
 	function module:CopyLink(_, frame)
+		local gamepad = Prat.IsGamepadUIEnabled()
+		if gamepad and InCombatLockdown() then
+			return false
+		end
+
 		if frame and self.db.profile.on and self.db.profile.copytimestamps then
 			for _, visibleLine in ipairs(frame.visibleLines) do
 				local isMouseOver = visibleLine:IsMouseOver()
@@ -188,12 +193,17 @@ Prat:AddModuleToLoad(function()
 					local info = visibleLine.messageInfo
 					if info and info.message then
 						local text = issecretvalue(info.message) and "<SECRET>" or CleanText(info.message)
-						local editBox = ChatEdit_ChooseBoxForSend(frame);
+						local editBox = ChatEdit_ChooseBoxForSend(frame)
 
-						if editBox ~= ChatEdit_GetActiveWindow() then
-							ChatFrame_OpenChat(text, frame);
+						local active = editBox == ChatEdit_GetActiveWindow()
+						if not active and not gamepad then
+							ChatFrame_OpenChat(text, frame)
 						else
-							editBox:SetText(text);
+							-- Let the gamepad manager focus the edit box before inserting text (#419).
+							if not active and editBox.chatFrame and editBox.chatFrame.SetGamepadFocus then
+								editBox.chatFrame:SetGamepadFocus()
+							end
+							editBox:SetText(text)
 						end
 					end
 					return false
