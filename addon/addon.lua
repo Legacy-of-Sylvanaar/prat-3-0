@@ -659,15 +659,19 @@ local function HandleChatMessage(self, this, event, ...)
 	-- for that chatframe
 	local proxy = Prat.CreateProxy(this)
 	local CMEResult
-	local secretHandlerFailed = false
+	local handlerFailed = false
 	m.CAPTUREOUTPUT = proxy
-	if isSecret or issecretvalue(this.chatTarget) then
+	-- Blizzard's formatter also allocates history IDs on ordinary chat. Keep
+	-- that state native when using the whisper listener. Toasts don't use IDs
+	-- and require Blizzard's asynchronous Battle.net account handling.
+	local usePrivateFormatter = Prat.nativeWhisperReplies and event ~= "CHAT_MSG_BN_INLINE_TOAST_ALERT"
+	if isSecret or issecretvalue(this.chatTarget) or usePrivateFormatter then
 		-- An error here must not skip RestoreProxy() or lose the message.
 		local ok, result = pcall(Prat.MessageEventHandler, proxy, event, ...)
 		if ok then
 			CMEResult = result
 		else
-			secretHandlerFailed = true
+			handlerFailed = true
 		end
 	elseif ChatFrame_MessageEventHandler then
 		CMEResult = self.hooks["ChatFrame_MessageEventHandler"](proxy, event, ...)
@@ -678,9 +682,9 @@ local function HandleChatMessage(self, this, event, ...)
 
 	m.CAPTUREOUTPUT = false
 
-	-- The secret-safe handler failed before producing output: show the plain message
+	-- The private handler failed before producing output: show the plain message
 	-- instead of nothing. Only type() checks here, since comparing a secret value errors.
-	if secretHandlerFailed and type(m.OUTPUT) ~= "string" then
+	if handlerFailed and type(m.OUTPUT) ~= "string" then
 		local chatTypeInfo = ChatTypeInfo[strsub(event, 10)] or ChatTypeInfo.SAY
 		if type(arg1) == "string" then
 			this:AddMessage(arg1, chatTypeInfo.r, chatTypeInfo.g, chatTypeInfo.b, chatTypeInfo.id)

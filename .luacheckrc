@@ -254,7 +254,6 @@ globals = {
 	--
 	"ChatFrameUtil.ActivateChat",
 	"ChatFrameUtil.AddCommunitiesChannel",
-	"ChatFrameUtil.AddMessageEventFilter",
 	"ChatFrameUtil.AddNewCommunitiesChannel",
 	"ChatFrameUtil.CanChatGroupPerformExpressionExpansion",
 	"ChatFrameUtil.ChooseBoxForSend",
@@ -275,6 +274,7 @@ globals = {
 	"ChatFrameUtil.ProcessMessageEventFilters",
 	"ChatFrameUtil.ProcessSenderNameFilters",
 	"ChatFrameUtil.SendTell",
+	"ChatFrameUtil.SetLastTellTarget",
 	"ChatFrameUtil.SetLastToldTarget",
 	"ChatFrameUtil.SetLastActiveWindow",
 	"ChatFrameUtil.SubstituteChatMessageBeforeSend",

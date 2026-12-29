@@ -2,36 +2,30 @@ local _, private = ...
 
 local issecretvalue = issecretvalue or function() return false end
 
--- Blizzard must receive secret whispers directly to update its shared reply
--- history. Calling SetLastTellTarget from Prat would compare secret names (#323).
-local whisperListener
-
-local function FilterReadableWhispers(frame, _, text, sender)
-	-- Normal chat frames already handle readable whispers, including alerts.
-	return frame == whisperListener and not issecretvalue(text) and not issecretvalue(sender)
-end
-
-if private.IsRetail then
+-- Let Blizzard handle both readable and restricted whispers so Prat never
+-- seeds the shared reply list from addon code (#423).
+if private.IsModernAPI then
 	tinsert(private.EnableTasks, function()
-		-- The listener must be shown to avoid flashing a nonexistent chat tab.
-		-- Its hidden parent keeps it invisible without replacing any scripts.
+		-- Blizzard suppresses inline whispers in popout-only mode.
+		if GetCVar("whisperMode") == "popout" then
+			return
+		end
+
+		-- A shown listener avoids tab flashing. Its parent keeps it invisible.
 		local parent = CreateFrame("Frame", nil, UIParent)
 		parent:Hide()
 		local frame = CreateFrame("ScrollingMessageFrame", nil, parent, "PratWhisperListenerTemplate")
 		frame:UnregisterAllEvents()
-
 		for _, method in ipairs({ "OnEvent", "ConfigEventHandler", "SystemEventHandler", "MessageEventHandler", "AddMessage" }) do
 			if not issecurevariable(frame, method) or not frame[method] or frame[method] ~= ChatFrameMixin[method] then
 				return
 			end
 		end
 
-		whisperListener = frame
 		frame:Show()
-		for _, event in ipairs({ "CHAT_MSG_WHISPER", "CHAT_MSG_BN_WHISPER" }) do
-			ChatFrameUtil.AddMessageEventFilter(event, FilterReadableWhispers)
-			frame:RegisterEvent(event)
-		end
+		frame:RegisterEvent("CHAT_MSG_WHISPER")
+		frame:RegisterEvent("CHAT_MSG_BN_WHISPER")
+		private.nativeWhisperReplies = true
 	end)
 end
 
@@ -125,9 +119,13 @@ function private.MessageEventHandler(self, event, ...)
 		else
 			self:AddMessage(arg1, info.r, info.g, info.b, info.id)
 		end
-	elseif (type == "CHANNEL_NOTICE_USER") then
-		return
-	elseif (type == "CHANNEL_NOTICE") then
+	elseif type == "CHANNEL_NOTICE_USER" or type == "CHANNEL_NOTICE" then
+		-- SplitChatMessage has already formatted the notice without allocating history IDs.
+		if private.nativeWhisperReplies then
+			info = private.SplitMessage.INFO
+			self:AddMessage(private.SplitMessage.MESSAGE, info.r, info.g, info.b, info.id)
+			return true
+		end
 		return
 	elseif (type == "BN_INLINE_TOAST_ALERT") then
 		return
@@ -261,9 +259,14 @@ function private.MessageEventHandler(self, event, ...)
 		self:AddMessage(msg, info.r, info.g, info.b, info.id, accessID, typeID, event, eventArgs, MessageFormatter)
 	end
 
-	-- The native listener plays the alert unless Blizzard suppresses inline whispers.
+	-- The native frame also plays the whisper alert unless inline whispers are suppressed.
 	if (type == "WHISPER" or type == "BN_WHISPER") and
-		not (whisperListener and (issecretvalue(arg1) or issecretvalue(arg2)) and GetCVar("whisperMode") ~= "popout") then
+		not (private.nativeWhisperReplies and GetCVar("whisperMode") ~= "popout") then
+		if private.IsModernAPI and ChatFrameUtil.SetLastTellTarget and not issecretvalue(arg2) and arg2 and arg2 ~= "" then
+			-- Blizzard may compare against a previously secret target. Keep alerts working if it fails.
+			pcall(ChatFrameUtil.SetLastTellTarget, arg2, type)
+		end
+
 		if (not self.tellTimer or (GetTime() > self.tellTimer)) then
 			PlaySound(SOUNDKIT.TELL_MESSAGE)
 		end

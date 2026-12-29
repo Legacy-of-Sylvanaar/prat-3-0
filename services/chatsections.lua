@@ -638,8 +638,14 @@ function private.SplitChatMessage(frame, event, ...)
 			end
 		end
 
-		s.ACCESSID = not isSecret and ChatHistory_GetAccessID(chatGroup, chatTarget)
-		s.TYPEID = not isSecret and ChatHistory_GetAccessID(type, chatTarget, arg12 or arg13)
+		-- HistoryKeeper shares its next ID across all chat types. Allocating even
+		-- a readable line from addon code can taint a later native whisper (#423).
+		if not private.nativeWhisperReplies and not isSecret and not issecretvalue(chatTarget) then
+			s.ACCESSID = ChatHistory_GetAccessID(chatGroup, chatTarget)
+			if not issecretvalue(arg12) and not issecretvalue(arg13) then
+				s.TYPEID = ChatHistory_GetAccessID(type, chatTarget, arg12 or arg13)
+			end
+		end
 
 		private.SplitMessage.ORG = SplitMessageOrg
 
