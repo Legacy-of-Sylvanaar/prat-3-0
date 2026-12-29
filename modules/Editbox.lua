@@ -345,9 +345,14 @@ Prat:AddModuleToLoad(function()
 			end
 		end
 
-		-- Restore Blizzard's idle IM navigation target without interrupting a draft.
+		-- Restore the idle IM navigation target (#410) without rewriting
+		-- LAST_ACTIVE_CHAT_EDIT_BOX, which Blizzard reads on the next Enter (#421).
 		if gamepad and not active and GetCVar("chatStyle") == "im" then
-			ChatFrameUtil.SetLastActiveWindow(ChatEdit_ChooseBoxForSend())
+			local editBox = ChatEdit_ChooseBoxForSend()
+			if editBox and not editBox.disableActivate and not editBox:HasFocus() then
+				editBox:Show()
+				editBox:Deactivate()
+			end
 		end
 	end
 

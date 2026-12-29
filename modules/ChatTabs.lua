@@ -190,6 +190,13 @@ Prat:AddModuleToLoad(function()
 	-- things to do when the module is enabled
 	function module:OnModuleDisable()
 		self:RemoveHooks()
+		if Prat.IsForever then
+			for _, frame in pairs(Prat.Frames) do
+				if FCF_IsValidChatFrame(frame) then
+					FCFTab_UpdateAlpha(frame)
+				end
+			end
+		end
 	end
 
 	function module:Prat_FramesUpdated()
@@ -368,8 +375,10 @@ Prat:AddModuleToLoad(function()
 	end
 
 	function module:UpdateAllTabs()
-		CHAT_FRAME_TAB_SELECTED_NOMOUSE_ALPHA = self.db.profile.activealpha;
-		CHAT_FRAME_TAB_NORMAL_NOMOUSE_ALPHA = self.db.profile.notactivealpha;
+		if not Prat.IsForever then
+			CHAT_FRAME_TAB_SELECTED_NOMOUSE_ALPHA = self.db.profile.activealpha
+			CHAT_FRAME_TAB_NORMAL_NOMOUSE_ALPHA = self.db.profile.notactivealpha
+		end
 		for k, v in pairs(Prat.Frames) do
 			local tabButton = _G[k .. "Tab"]
 			if FCF_IsValidChatFrame(v) then
@@ -418,7 +427,7 @@ Prat:AddModuleToLoad(function()
 	function module:FCFTab_UpdateAlpha(chatFrame)
 		local chatTab = _G[chatFrame:GetName() .. "Tab"]
 
-		if chatTab.alerting then
+		if chatTab.alerting or (Prat.IsForever and ChatFrameUtil.IsTabAlerting(chatTab)) then
 			return
 		elseif self.chatAlertCleanupActions[chatFrame:GetName()] then
 			chatTab.noMouseAlpha = 1
@@ -428,14 +437,19 @@ Prat:AddModuleToLoad(function()
 		end
 
 		if FCF_IsValidChatFrame(chatFrame) then
-			if SELECTED_CHAT_FRAME:GetID() == chatFrame:GetID() then
-				chatTab:SetAlpha(self.db.profile.activealpha)
-				chatTab.noMouseAlpha = self.db.profile.activealpha
-				chatTab.mouseAlpha = self.db.profile.activealpha
+			local selected = SELECTED_CHAT_FRAME:GetID() == chatFrame:GetID()
+			local alpha = selected and self.db.profile.activealpha or self.db.profile.notactivealpha
+			if Prat.IsForever then
+				-- Forever reads these through a secure per-tab accessor during gamepad focus (#421).
+				local mouseOverAlpha = ChatFrameUtil.GetTabAlphas(chatTab)
+				ChatFrameUtil.SetTabAlphas(chatTab, mouseOverAlpha, alpha)
+				if not chatFrame.hasBeenFaded then
+					chatTab:SetAlpha(alpha)
+				end
 			else
-				chatTab:SetAlpha(self.db.profile.notactivealpha)
-				chatTab.noMouseAlpha = self.db.profile.notactivealpha
-				chatTab.mouseAlpha = self.db.profile.notactivealpha
+				chatTab:SetAlpha(alpha)
+				chatTab.noMouseAlpha = alpha
+				chatTab.mouseAlpha = alpha
 			end
 		end
 	end
