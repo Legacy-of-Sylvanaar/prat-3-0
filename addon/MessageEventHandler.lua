@@ -73,6 +73,13 @@ function private.MessageEventHandler(self, event, ...)
 		return true
 	end
 
+	-- The client already decorated the ping sender, including any role text.
+	if type == "PING" then
+		local prefix = string.format(ChatFrameUtil.GetOutMessageFormatKey(type), arg2)
+		self:AddMessage(prefix .. arg1, info.r, info.g, info.b, info.id)
+		return true
+	end
+
 	local coloredName = private.GetDecoratedSenderName(event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, discordInfo)
 
 	local channelLength = strlen(arg4)
@@ -105,8 +112,6 @@ function private.MessageEventHandler(self, event, ...)
 	elseif (strsub(type, 1, 18) == "GUILD_ACHIEVEMENT") then
 		local message = arg1:format(private.GetPlayerLink(arg2, ("[%s]"):format(coloredName)))
 		self:AddMessage(message, info.r, info.g, info.b, info.id)
-	elseif (type == "PING") then
-		self:AddMessage(string.format('%s: %s', coloredName, arg1), info.r, info.g, info.b, info.id)
 	elseif (type == "IGNORED") then
 		self:AddMessage(string.format(CHAT_IGNORED, arg2), info.r, info.g, info.b, info.id)
 	elseif (type == "FILTERED") then

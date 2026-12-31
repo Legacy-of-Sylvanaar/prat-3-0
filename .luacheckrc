@@ -443,6 +443,7 @@ globals = {
 	"UnitHealth",
 	"UnitHealthMax",
 	"UnitIsFriend",
+	"UnitIsGroupLeader",
 	"UnitIsPlayer",
 	"UnitLevel",
 	"UnitName",

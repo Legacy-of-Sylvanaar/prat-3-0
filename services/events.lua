@@ -14,6 +14,7 @@ local eventMap = {
 	CHAT_MSG_YELL = private.EventProcessingType.Full,
 	CHAT_MSG_PARTY = private.EventProcessingType.Full,
 	CHAT_MSG_PARTY_LEADER = private.EventProcessingType.Full,
+	CHAT_MSG_PING = private.EventProcessingType.Full,
 	CHAT_MSG_OFFICER = private.EventProcessingType.Full,
 	CHAT_MSG_RAID = private.EventProcessingType.Full,
 	CHAT_MSG_RAID_LEADER = private.EventProcessingType.Full,

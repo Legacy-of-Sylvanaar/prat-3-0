@@ -96,6 +96,7 @@ local SplitMessageIdx = {
 	"fF",
 	"FLAG",
 	"Ff",
+	"PINGPREFIX",
 	"pP",
 	"TIMERUNNER",
 	"lL",
@@ -109,6 +110,7 @@ local SplitMessageIdx = {
 	"Ss",
 	"Ll",
 	"Pp",
+	"PINGSUFFIX",
 	"TYPEPOSTFIX",
 	"mM",
 	"gG",
@@ -221,6 +223,119 @@ function private.RegisterMessageItem(itemname, anchorvar, relativepos)
 	SplitMessageSrc[itemname] = ""
 end
 
+local function MaskPingMarkup(markup)
+	return string.rep(" ", #markup)
+end
+
+-- Forever's roster cache uses the full name. The ping GUID can be missing
+-- or resolve to just the first name, even when both names are displayed.
+local function ForeverPingName(visible)
+	local words = "([%a\128-\255]+ [%a\128-\255]+)"
+	local name = visible:match("%[" .. words .. "%]") or visible:match("^%s*" .. words .. "%s*$")
+	if name then
+		return name
+	end
+
+	-- For role-decorated senders, match the complete name from the group.
+	local raid = IsInRaid()
+	for i = 0, raid and GetNumGroupMembers() or GetNumSubgroupMembers() do
+		local unit = i == 0 and "player" or (raid and "raid" or "party") .. i
+		local member = GetUnitName(unit)
+		if not issecretvalue(member) and member and member:find(" ", 1, true) and visible:find(member, 1, true) then
+			return member
+		end
+	end
+end
+
+-- Pings share one event for leaders and members. Compare against the
+-- current leader so a change of leadership applies to the next ping.
+local function IsPingFromLeader(guid, fullName)
+	local raid = IsInRaid()
+	for i = 0, raid and GetNumGroupMembers() or GetNumSubgroupMembers() do
+		local unit = i == 0 and "player" or (raid and "raid" or "party") .. i
+		local leader = UnitIsGroupLeader(unit)
+		if not issecretvalue(leader) and leader then
+			if guid and guid ~= "" and guid ~= "0000000000000000" then
+				local leaderGUID = UnitGUID(unit)
+				if not issecretvalue(leaderGUID) and leaderGUID then
+					return guid == leaderGUID
+				end
+			end
+
+			local name = GetUnitName(unit, not private.IsForever)
+			return not issecretvalue(name) and name == fullName
+		end
+	end
+	return false
+end
+
+-- Ping senders can include localized role text. Only put the actual name
+-- in the player link and leave the surrounding text outside its brackets.
+local function SplitPingSender(s, sender, guid)
+	if issecretvalue(sender) or issecretvalue(guid) or not sender or sender == "" then
+		return
+	end
+
+	-- A readable group ping still gets its channel tag if the name lookup fails.
+	if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then
+		s.PINGCHANNEL = "INSTANCE_CHAT"
+	elseif IsInRaid() then
+		s.PINGCHANNEL = "RAID"
+	elseif IsInGroup() then
+		s.PINGCHANNEL = "PARTY"
+	else
+		return
+	end
+
+	local target, server = sender:match("|Hplayer:([^:|%-]+)%-?([^:|]*)")
+	sender = sender:gsub("|Hplayer:[^|]+|h(.-)|h", "%1")
+	-- Mask icon names and color codes without changing byte offsets.
+	local visible = sender:gsub("|A.-|a", MaskPingMarkup):gsub("|T.-|t", MaskPingMarkup)
+	visible = visible:gsub("|c%x%x%x%x%x%x%x%x", MaskPingMarkup):gsub("|r", MaskPingMarkup)
+	local name, realm
+	if private.IsForever then
+		name = ForeverPingName(visible)
+	end
+	if not name and guid and guid ~= "" and guid ~= "0000000000000000" then
+		name, realm = select(6, GetPlayerInfoByGUID(guid))
+	end
+	if issecretvalue(name) or issecretvalue(realm) then
+		return
+	end
+	if not name or name == "" then
+		-- A player link or plain name can still be colored from the roster cache.
+		name, realm = target, server
+		if not name then
+			name, realm = sender:match("^([%a\128-\255]+)%-([%a\128-\255]+)$")
+		end
+		name = name or sender:match("^[%a\128-\255]+$")
+		if not name then
+			return
+		end
+	end
+
+	local fullName = name
+	if not private.IsForever and realm and realm ~= "" then
+		fullName = name .. "-" .. realm
+	end
+	local first, last = visible:find(fullName, 1, true)
+	if not first then
+		first, last = visible:find(name, 1, true)
+	end
+	if not first or visible:sub(1, first - 1):find("[%a\128-\255]$") or visible:sub(last + 1):find("^[%a\128-\255]") then
+		return
+	end
+	if first > 1 and sender:sub(first - 1, first - 1) == "[" and sender:sub(last + 1, last + 1) == "]" then
+		first, last = first - 1, last + 1
+	end
+	s.PINGPREFIX = sender:sub(1, first - 1)
+	s.PINGSUFFIX = sender:sub(last + 1)
+	if IsPingFromLeader(guid, fullName) then
+		s.PINGCHANNEL = s.PINGCHANNEL .. "_LEADER"
+	end
+	return fullName
+end
+
 function private.SplitChatMessage(frame, event, ...)
 	local arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, _, arg16, arg17, discordInfo = ...
 	local isSecret = issecretvalue(arg1)
@@ -241,7 +356,10 @@ function private.SplitChatMessage(frame, event, ...)
 		local info
 		local isFromDiscord = discordInfo and not issecretvalue(discordInfo.userID) and discordInfo.userID and discordInfo.userID ~= 0
 
-		local coloredName = private.GetDecoratedSenderName(event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, discordInfo)
+		local coloredName
+		if type ~= "PING" then
+			coloredName = private.GetDecoratedSenderName(event, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, discordInfo)
+		end
 		local channelLength = arg4 and strlen(arg4) or 0
 		local infoType = type
 		if ((type == "COMMUNITIES_CHANNEL") or ((strsub(type, 1, 7) == "CHANNEL") and (type ~= "CHANNEL_LIST") and ((not isSecret and arg1 ~= "INVITE") or (type ~= "CHANNEL_NOTICE_USER")))) then
@@ -330,7 +448,15 @@ function private.SplitChatMessage(frame, event, ...)
 			end
 		end
 
-		local chatget = _G["CHAT_" .. type .. "_GET"]
+		if type == "PING" then
+			local sender = not isSecret and SplitPingSender(s, arg2, arg12)
+			if not sender then
+				s.NONPLAYER = arg2
+			end
+			arg2 = sender or ""
+		end
+
+		local chatget = _G["CHAT_" .. (s.PINGCHANNEL or type) .. "_GET"]
 		if chatget then
 			local chatlink = chatget:match("|H(channel:[^|]-)|h[^|]-|h")
 

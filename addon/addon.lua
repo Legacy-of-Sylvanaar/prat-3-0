@@ -636,7 +636,10 @@ local function HandleChatMessage(self, this, event, ...)
 	end
 
 	local m = message --SplitMessage
-
+	-- Keep the captured line for restricted pings and pings outside a group.
+	if event == "CHAT_MSG_PING" and (isSecret or not m.PINGCHANNEL) then
+		process = nil
+	end
 
 	-- Prat_FrameMessage is fired for every message going to the
 	-- chatframe which is displayable (has a chat infotype)

@@ -329,6 +329,10 @@ Prat:AddModuleToLoad(function()
 
 	-- replace text using prat event implementation
 	function module:Prat_FrameMessage(_, message, _, event)
+		if event == "CHAT_MSG_PING" and message.PINGCHANNEL then
+			event = "CHAT_MSG_" .. message.PINGCHANNEL
+		end
+
 		if event == "CHAT_MSG_CHANNEL_JOIN" or event == "CHAT_MSG_CHANNEL_LEAVE" then
 			message.MESSAGE = message.ORG.TYPEPOSTFIX:trim()
 			message.ORG.TYPEPOSTFIX = " "
