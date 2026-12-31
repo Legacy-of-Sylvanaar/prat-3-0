@@ -662,9 +662,13 @@ local function HandleChatMessage(self, this, event, ...)
 	local handlerFailed = false
 	m.CAPTUREOUTPUT = proxy
 	-- Blizzard's formatter also allocates history IDs on ordinary chat. Keep
-	-- that state native when using the whisper listener. Toasts don't use IDs
-	-- and require Blizzard's asynchronous Battle.net account handling.
-	local usePrivateFormatter = Prat.nativeWhisperReplies and event ~= "CHAT_MSG_BN_INLINE_TOAST_ALERT"
+	-- that state native when using the whisper listener. These notices don't
+	-- allocate IDs and need Blizzard's per-player filtering in whisper tabs
+	-- (#428) or its asynchronous Battle.net toast handling.
+	local usePrivateFormatter = Prat.nativeWhisperReplies
+		and event ~= "CHAT_MSG_SYSTEM"
+		and event ~= "CHAT_MSG_BN_WHISPER_PLAYER_OFFLINE"
+		and event ~= "CHAT_MSG_BN_INLINE_TOAST_ALERT"
 	if isSecret or issecretvalue(this.chatTarget) or usePrivateFormatter then
 		-- An error here must not skip RestoreProxy() or lose the message.
 		local ok, result = pcall(Prat.MessageEventHandler, proxy, event, ...)
